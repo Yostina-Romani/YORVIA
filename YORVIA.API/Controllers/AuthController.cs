@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using YORVIA.Application.Features.Authentication.DTOs;
+using Microsoft.AspNetCore.RateLimiting;
 using YORVIA.Application.Features.Authentication.Interfaces;
 
 namespace YORVIA.API.Controllers
@@ -15,6 +17,7 @@ namespace YORVIA.API.Controllers
             _registerService = registerService;
             _loginServise = loginServise;
         }
+        [EnableRateLimiting("auth")]
         [HttpPost("register")]
         public async Task<IActionResult> Register(RegisterRequestDTO model)
         {
@@ -27,6 +30,7 @@ namespace YORVIA.API.Controllers
             
         }
         [HttpPost("login")]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult>Login(LoginRequestDTO model)
         {
             var result =await _loginServise.Login(model);

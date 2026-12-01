@@ -14,7 +14,7 @@ namespace YORVIA.Infrastructure.Identity
             _configuration= configuration; 
 
         }
-     public   string GenerateToken(string userid,string email,IEnumerable<string>roles)
+        public string GenerateToken(string userid, string email, IEnumerable<string> roles, Guid? brandId)
         {
             var secretkey = _configuration["Authentication:Jwt:SecretKey"];
 
@@ -28,7 +28,12 @@ namespace YORVIA.Infrastructure.Identity
                 new Claim(JwtRegisteredClaimNames.Email,email),
                 
             };
-            foreach(var role in roles)
+
+            if (brandId.HasValue)
+            {
+                claims.Add(new Claim("brand_id", brandId.Value.ToString()));
+            }
+            foreach (var role in roles)
             {
                 claims.Add(new Claim(ClaimTypes.Role,role));
             }

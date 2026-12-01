@@ -2,6 +2,6 @@
 {
     public interface ITokenService
     {
-        string GenerateToken(string userid, string email,IEnumerable<string>roles);
+        string GenerateToken(string userid, string email, IEnumerable<string> roles, Guid? brandId);
     }
 }

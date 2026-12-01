@@ -1,7 +1,10 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using YORVIA.Application.Abstractions.Authentication;
 using YORVIA.Application.Features.Authentication.DTOs;
+using YORVIA.Infrastructure.Persistence;
+using YORVIA.YORVIA.Domain.Entities;
 
 namespace YORVIA.Infrastructure.Identity
 {
@@ -9,64 +12,77 @@ namespace YORVIA.Infrastructure.Identity
     {
 
         private readonly UserManager<ApplicationUser> _usermanager;
-        public IdentityService(UserManager<ApplicationUser> userManager)
+        private readonly YORVIADbContext _context;
+        public IdentityService(UserManager<ApplicationUser> userManager,YORVIADbContext yORVIADbContext)
         {
             _usermanager = userManager;
+            _context = yORVIADbContext;
         }
-        public async Task<IdentityRegistrationResult> RegisterUserAsync(string username, string password, string email)
+        public async Task<IdentityRegistrationResult> RegisterUserAsync(
+    string username, string password, string email,
+    string brandName, string brandSlug)
         {
-            var user = new ApplicationUser
-            {
-                name = username,
-                Email = email,
-                UserName = email
-            };
+            var slug = brandSlug.Trim().ToLower();
 
-            var CreateResult = await _usermanager.CreateAsync(user, password);
-
-
-            if (!CreateResult.Succeeded)
+            if (await _context.brands.AnyAsync(b => b.Slug == slug))
             {
                 return new IdentityRegistrationResult
                 {
                     succeeded = false,
-                    Errors = MapIdentityErrors(CreateResult.Errors)
+                    Errors = new Dictionary<string, string[]>
+                    {
+                        ["brandSlug"] = new[] { "This site address is already taken." }
+                    }
+                };
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            var brand = new Brand
+            {
+                Id = Guid.NewGuid(),
+                Name = brandName.Trim(),
+                Slug = slug
+            };
+            _context.brands.Add(brand);
+            await _context.SaveChangesAsync();
+
+            var user = new ApplicationUser
+            {
+                name = username,
+                Email = email,
+                UserName = email,
+                BrandId = brand.Id
+            };
+
+            var createResult = await _usermanager.CreateAsync(user, password);
+            if (!createResult.Succeeded)
+            {
+                await transaction.RollbackAsync();
+                return new IdentityRegistrationResult
+                {
+                    succeeded = false,
+                    Errors = MapIdentityErrors(createResult.Errors)
                 };
             }
 
             var roleResult = await _usermanager.AddToRoleAsync(user, "User");
             if (!roleResult.Succeeded)
             {
-                var deleteResult = await _usermanager.DeleteAsync(user);
-                if (!deleteResult.Succeeded)
-                {
-                    throw new InvalidOperationException(
-               "Role assignment failed, and user cleanup failed.");
-                }
-
+                await transaction.RollbackAsync();
                 return new IdentityRegistrationResult
                 {
                     succeeded = false,
                     Errors = new Dictionary<string, string[]>
                     {
-                        ["general"] = new[]
-                        {
-                            "We couldn't complete registration. Please try again."
-                        }
+                        ["general"] = new[] { "We couldn't complete registration. Please try again." }
                     }
                 };
-
             }
 
-            return new IdentityRegistrationResult
-            {
-                succeeded = true
-            };
-
-
+            await transaction.CommitAsync();
+            return new IdentityRegistrationResult { succeeded = true };
         }
-
-
 
         private static Dictionary<string, string[]> MapIdentityErrors(IEnumerable<IdentityError> identityErrors)
         {
@@ -124,33 +140,32 @@ namespace YORVIA.Infrastructure.Identity
                 item => item.Value.ToArray());
         }
 
-    
+
 
 
         public async Task<IdentityLoginResult?> LoginUserAsync(string password, string email)
         {
             var user = await _usermanager.FindByEmailAsync(email);
-            if (user == null)
-            {
-                return null;
-                
-            }
-            var result = await _usermanager.CheckPasswordAsync(user, password);
+            if (user == null) return null;
 
-            if (!result)
-            {
-                return null;
+            if (await _usermanager.IsLockedOutAsync(user)) return null;
 
+            if (!await _usermanager.CheckPasswordAsync(user, password))
+            {
+                await _usermanager.AccessFailedAsync(user);
+                return null;
             }
+
+            await _usermanager.ResetAccessFailedCountAsync(user);
+
             var roles = await _usermanager.GetRolesAsync(user);
             return new IdentityLoginResult
             {
                 Email = user.Email!,
-                UserId = user!.Id,
-                Roles=roles
+                UserId = user.Id,
+                Roles = roles,
+                BrandId = user.BrandId
             };
         }
-
-   
     }
 }

@@ -17,7 +17,7 @@ namespace YORVIA.Application.Features.Authentication.Services
         public async Task<ResponseRegisterDTO> Register(RegisterRequestDTO model)
         {
 
-            var result = await _identityService.RegisterUserAsync(model.UserName, model.Password, model.Email);
+            var result = await _identityService.RegisterUserAsync(model.UserName, model.Password, model.Email,model.BrandName,model.BrandSlug);
             if (!result.succeeded)
             {
                 return new ResponseRegisterDTO

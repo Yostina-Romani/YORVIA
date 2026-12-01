@@ -29,7 +29,7 @@ namespace YORVIA.Application.Features.Authentication.Services
                 };
             }
 
-            var token = _tokenService.GenerateToken(result.UserId,result.Email,result.Roles);
+            var token = _tokenService.GenerateToken(result.UserId, result.Email, result.Roles, result.BrandId);
             return new LoginResponseDTO
             {
                 success = true,

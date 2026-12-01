@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using YORVIA.Application.Common;
-using YORVIA.Application.Features.Courses.DTOs;
 
 namespace YORVIA.API.Extensions
 {

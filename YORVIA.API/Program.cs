@@ -5,6 +5,7 @@ using YORVIA.Application;
 using YORVIA.Infrastructure;
 using YORVIA.Infrastructure.Identity;
 
+
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -59,6 +60,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseCors("storefront");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
